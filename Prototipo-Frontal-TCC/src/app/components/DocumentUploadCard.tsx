@@ -22,7 +22,13 @@ type Stage =
   | "confirming"
   | "done";
 
-export function DocumentUploadCard() {
+interface DocumentUploadCardProps {
+  onFileSelected: (file: File | null) => void;
+}
+
+export function DocumentUploadCard({
+  onFileSelected,
+}: DocumentUploadCardProps) {
   const { dispatch } = useApp();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -61,6 +67,8 @@ export function DocumentUploadCard() {
     }
 
     setArquivo(file);
+    onFileSelected(file);
+    
     setProcessado(null);
     setErro(null);
     setStage("idle");
