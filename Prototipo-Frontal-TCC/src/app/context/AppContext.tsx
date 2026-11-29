@@ -1,6 +1,11 @@
 import { createContext, useContext, useReducer, useEffect, ReactNode } from "react";
-import type { Usuario, Documento } from "../services/api";
 import { setAccessToken } from "../services/api";
+
+import type {
+  Usuario,
+  Documento,
+  DocumentoProcessado,
+} from "../services/api";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -22,6 +27,7 @@ interface AppState {
   notificacoes: Notificacao[];
   documentoAtivo: Documento | null;
   uploadStage: UploadStage;
+  rascunhoOCR: DocumentoProcessado | null;
 }
 
 type AppAction =
@@ -33,7 +39,8 @@ type AppAction =
   | { type: "SET_UPLOAD_STAGE"; payload: UploadStage }
   | { type: "ADD_NOTIFICACAO"; payload: Omit<Notificacao, "id" | "lida" | "data"> }
   | { type: "MARCAR_NOTIFICACAO_LIDA"; payload: number }
-  | { type: "MARCAR_TODAS_LIDAS" };
+  | { type: "MARCAR_TODAS_LIDAS" }
+  | {type: "SET_RASCUNHO_OCR"; payload: DocumentoProcessado | null };
 
 // ─── Reducer ──────────────────────────────────────────────────────────────────
 
@@ -59,6 +66,7 @@ function reducer(state: AppState, action: AppAction): AppState {
       documentos: [],
       documentoAtivo: null,
       uploadStage: "idle",
+      rascunhoOCR: null,
     };
     case "SET_DOCUMENTOS":
       return { ...state, documentos: action.payload };
@@ -88,6 +96,11 @@ function reducer(state: AppState, action: AppAction): AppState {
         ...state,
         notificacoes: state.notificacoes.map((n) => ({ ...n, lida: true })),
       };
+    case "SET_RASCUNHO_OCR":
+      return {
+        ...state,
+        rascunhoOCR: action.payload,
+      };
     default:
       return state;
   }
@@ -113,6 +126,7 @@ export function AppProvider({
     notificacoes: initialNotificacoes,
     documentoAtivo: null,
     uploadStage: "idle",
+    rascunhoOCR: null,
   });
 
   useEffect(() => {

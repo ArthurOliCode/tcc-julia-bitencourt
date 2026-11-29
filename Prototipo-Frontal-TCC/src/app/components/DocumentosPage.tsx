@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
-import { FileText, Calendar, User, Search, Filter, X, Blocks, Brain, Eye, ChevronDown, Loader2 } from "lucide-react";
+import { FileText, Calendar, User, Search, Filter, X, Brain, Eye, ChevronDown, Loader2 } from "lucide-react";
 import { Input } from "./ui/input";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
@@ -8,6 +8,7 @@ import { Separator } from "./ui/separator";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
 import { motion, AnimatePresence } from "motion/react";
 import { useApp, useDocumentos } from "../context/AppContext";
+import { SavedDocumentPreview } from "./SavedDocumentPreview";
 
 import {
   getDocumentos,
@@ -49,9 +50,13 @@ function DocumentDetailModal({ doc, onClose }: { doc: Documento | null; onClose:
   
 
   useEffect(() => {
+    setIntegrity(null);
+    setIntegrityError(null);
+    setVerifying(false);
     if (!doc) {
       setHistory(null);
       setHistoryError(null);
+      setLoadingHistory(false);
       return;
     }
 
@@ -111,8 +116,8 @@ function DocumentDetailModal({ doc, onClose }: { doc: Documento | null; onClose:
     }
 
   return (
-    <Dialog open={!!doc} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+    <Dialog open={!!doc} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="w-[95vw] max-w-6xl max-h-[92vh] overflow-y-auto">
         {doc && (
           <>
             <DialogHeader>
@@ -126,6 +131,11 @@ function DocumentDetailModal({ doc, onClose }: { doc: Documento | null; onClose:
                 </div>
               </DialogTitle>
             </DialogHeader>
+
+            <SavedDocumentPreview
+              documentId={doc.id}
+              filename={`documento-${doc.id}`}
+            />
 
             <div className="space-y-6 mt-4">
               {/* Status e metadados */}
@@ -156,9 +166,6 @@ function DocumentDetailModal({ doc, onClose }: { doc: Documento | null; onClose:
                   <div>
                     <h4 className="font-semibold flex items-center gap-2 mb-3">
                       <Brain className="h-4 w-4 text-[#66727d]" /> Dados Extraídos pela IA
-                      <Badge className="bg-[#e5e7e8] text-[#66727d] border-none text-xs ml-auto">
-                        {doc.dadosExtraidos.confianca}% confiança
-                      </Badge>
                     </h4>
                     <div className="grid grid-cols-2 gap-3">
                       {[
@@ -179,42 +186,6 @@ function DocumentDetailModal({ doc, onClose }: { doc: Documento | null; onClose:
                 </>
               )}
 
-              {/* Blockchain */}
-              {doc.blockchain && (
-                <>
-                  <Separator />
-                  <div>
-                    <h4 className="font-semibold flex items-center gap-2 mb-3">
-                      <Blocks className="h-4 w-4 text-[#5E1F38]" /> Registro na Blockchain
-                      <Badge className={`ml-auto ${STATUS_CONFIG[doc.status]?.color || ""}`}>
-                        {doc.blockchain.status}
-                      </Badge>
-                    </h4>
-                    <div className="space-y-3">
-                      <div className="p-3 bg-muted rounded-lg">
-                        <p className="text-xs text-muted-foreground mb-1">Hash do Documento</p>
-                        <p className="text-xs font-mono break-all">{doc.blockchain.hash}</p>
-                      </div>
-                      <div className="grid grid-cols-3 gap-3">
-                        <div className="p-3 bg-muted rounded-lg">
-                          <p className="text-xs text-muted-foreground">ID Transação</p>
-                          <p className="text-xs font-medium">{doc.blockchain.transacaoId}</p>
-                        </div>
-                        <div className="p-3 bg-muted rounded-lg">
-                          <p className="text-xs text-muted-foreground">Bloco</p>
-                          <p className="text-xs font-medium">#{doc.blockchain.bloco.toLocaleString()}</p>
-                        </div>
-                        <div className="p-3 bg-muted rounded-lg">
-                          <p className="text-xs text-muted-foreground">Confirmações</p>
-                          <p className="text-xs font-medium">{doc.blockchain.confirmacoes}</p>
-                        </div>
-                      </div>
-                      <p className="text-xs text-muted-foreground">Registrado em: {doc.blockchain.timestamp}</p>
-                    </div>
-                  </div>
-                </>
-              )}
-              
               <Separator />
                 <section className="space-y-4">
                   <h3 className="font-semibold">
@@ -349,17 +320,29 @@ export function DocumentosPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("TODOS");
   const [docSelecionado, setDocSelecionado] = useState<Documento | null>(null);
   const [mostrarFiltros, setMostrarFiltros] = useState(false);
+  const [erroLista, setErroLista] = useState<string | null>(null);
 
   useEffect(() => {
-    if (documentos.length === 0) {
-      getDocumentos().then((r) => {
-        dispatch({ type: "SET_DOCUMENTOS", payload: r.data });
-        setCarregando(false);
-      });
-    } else {
+    if (documentos.length > 0) {
       setCarregando(false);
+      return;
     }
-  }, []);
+    let active = true;
+    setCarregando(true);
+    setErroLista(null);
+    getDocumentos()
+      .then((r) => {
+        if (active) dispatch({ type: "SET_DOCUMENTOS", payload: r.data });
+      })
+      .catch((error) => {
+        console.error(error);
+        if (active) setErroLista("Não foi possível carregar os documentos.");
+      })
+      .finally(() => {
+        if (active) setCarregando(false);
+      });
+    return () => { active = false; };
+  }, [documentos.length, dispatch]);
 
   const documentosFiltrados = useMemo(() => {
     return documentos.filter((d) => {
@@ -472,11 +455,15 @@ export function DocumentosPage() {
         </p>
       </div>
 
+      {erroLista && (
+        <p role="alert" className="mb-4 text-sm text-red-600">{erroLista}</p>
+      )}
+
       {carregando ? (
         <div className="flex items-center justify-center py-20">
           <Loader2 className="h-8 w-8 animate-spin text-[#5E1F38]" />
         </div>
-      ) : documentosFiltrados.length === 0 ? (
+      ) : erroLista ? null : documentosFiltrados.length === 0 ? (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center py-20">
           <div className="h-16 w-16 rounded-full bg-[#e9e1d1] flex items-center justify-center mx-auto mb-4">
             <FileText className="h-8 w-8 text-[#5E1F38]" />
@@ -530,11 +517,6 @@ export function DocumentosPage() {
                       {doc.dadosExtraidos && (
                         <Badge variant="secondary" className="text-xs gap-1">
                           <Brain className="h-2.5 w-2.5" /> IA
-                        </Badge>
-                      )}
-                      {doc.blockchain && (
-                        <Badge variant="secondary" className="text-xs gap-1">
-                          <Blocks className="h-2.5 w-2.5" /> Blockchain
                         </Badge>
                       )}
                       <Button
