@@ -22,7 +22,13 @@ type Stage =
   | "confirming"
   | "done";
 
-export function DocumentUploadCard() {
+interface DocumentUploadCardProps {
+  onFileSelected?: (file: File | null) => void;
+}
+
+export function DocumentUploadCard({
+  onFileSelected,
+}: DocumentUploadCardProps) {
   const { dispatch } = useApp();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -61,52 +67,51 @@ export function DocumentUploadCard() {
     }
 
     setArquivo(file);
+    onFileSelected?.(file);
+    
     setProcessado(null);
+    dispatch({
+      type: "SET_RASCUNHO_OCR",
+      payload: null,
+    });
     setErro(null);
     setStage("idle");
+    setCampos({ nome: "", cpf: "", tipoDocumento: "" });
+    dispatch({ type: "SET_UPLOAD_STAGE", payload: "idle" });
   }
 
   async function handleProcessar() {
+    // Only one OCR request, and only after a valid file is selected.
     if (!arquivo || busy) return;
 
     setStage("processing");
     setErro(null);
-
+    setProcessado(null);
+    dispatch({ type: "SET_RASCUNHO_OCR", payload: null });
     dispatch({ type: "SET_UPLOAD_STAGE", payload: "ia" });
 
     try {
       const resultado = await processarDocumento(arquivo);
-
       if (!resultado.processamentoId) {
         throw new Error("O backend não retornou processamentoId.");
       }
 
       setProcessado(resultado);
-
       setCampos({
         nome: resultado.dadosExtraidos?.nome ?? "",
         cpf: resultado.dadosExtraidos?.cpf ?? "",
-        tipoDocumento:
-          resultado.dadosExtraidos?.tipoDocumento ??
-          resultado.tipoDocumento ??
-          "",
+        tipoDocumento: resultado.dadosExtraidos?.tipoDocumento ?? resultado.tipoDocumento ?? "",
       });
-
-      setStage("review");
+      dispatch({ type: "SET_RASCUNHO_OCR", payload: resultado });
       dispatch({ type: "SET_UPLOAD_STAGE", payload: "idle" });
-
+      setStage("review");
       toast.success("OCR concluído. Revise os dados extraídos.");
     } catch (error) {
-      const mensagem =
-        error instanceof Error
-          ? error.message
-          : "Erro desconhecido ao processar arquivo.";
-
+      const mensagem = error instanceof Error ? error.message : "Erro desconhecido ao processar arquivo.";
       setErro(mensagem);
       setStage("idle");
       dispatch({ type: "SET_UPLOAD_STAGE", payload: "error" });
-
-      toast.error("Não foi possível processar o documento.");
+      toast.error(mensagem);
     }
   }
 
@@ -120,7 +125,7 @@ export function DocumentUploadCard() {
 
     setStage("confirming");
     setErro(null);
-
+    // Keep file and OCR draft until confirmation succeeds.
     try {
       const documento = await confirmarDocumento({
         processamentoId: processado.processamentoId,
@@ -157,6 +162,8 @@ export function DocumentUploadCard() {
       setStage("done");
       setProcessado(null);
       setArquivo(null);
+      onFileSelected?.(null);
+      dispatch({ type: "SET_RASCUNHO_OCR", payload: null });
 
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
@@ -172,7 +179,7 @@ export function DocumentUploadCard() {
       setErro(mensagem);
       setStage("review");
 
-      toast.error("Não foi possível confirmar o documento.");
+      toast.error(mensagem);
     }
   }
 

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { DocumentUploadCard } from "./DocumentUploadCard";
 import { ExtractedDataCard } from "./ExtractedDataCard";
 // import { BlockchainCard } from "./BlockchainCard";
@@ -13,6 +13,7 @@ import { getDocumentos } from "../services/api";
 export function Dashboard() {
   const { dispatch, state } = useApp();
   const usuario = useUsuario();
+  const [arquivoPreview, setArquivoPreview] = useState<File | null>(null);
 
   useEffect(() => {
     getDocumentos().then((r) => {
@@ -60,14 +61,18 @@ export function Dashboard() {
 
       <div className="mb-4 flex items-center justify-between"><div><p className="editorial-kicker">Fluxo documental</p><h2 className="mt-1 text-2xl">Do upload à informação confiável</h2></div><ArrowRight className="hidden h-5 w-5 text-[#b28a4a] sm:block" /></div>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <DocumentUploadCard />
-        <AuthenticationCard />
+        <DocumentUploadCard
+          onFileSelected={setArquivoPreview}
+        />
+
+        <DocumentPreviewCard
+          file={arquivoPreview}
+        />
       </div>
+
       <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <div className="space-y-5">
-          <ExtractedDataCard />
-        </div>
-        <DocumentPreviewCard />
+        <ExtractedDataCard />
+        <AuthenticationCard />
       </div>
     </motion.div>
   );
