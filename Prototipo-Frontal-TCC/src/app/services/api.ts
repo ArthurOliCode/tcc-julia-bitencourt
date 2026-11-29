@@ -193,6 +193,24 @@ const response = await apiFetch(
   return response.json();
 }
 
+
+export async function obterArquivoDocumento(
+  documentoId: number
+): Promise<Blob> {
+  const response = await apiFetch(
+    `/documentos/${documentoId}/arquivo`
+  );
+
+  if (!response.ok) {
+    throw new Error(
+      `Falha ao recuperar arquivo: HTTP ${response.status}`
+    );
+  }
+
+  return response.blob();
+}
+
+
 export function mapDocumento(doc: DocumentoBackend): Documento {
   const data = doc.dataCadastro
     ? new Date(doc.dataCadastro).toLocaleString("pt-BR")
